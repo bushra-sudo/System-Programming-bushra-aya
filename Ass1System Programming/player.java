@@ -1,4 +1,5 @@
-
+//בושרא אבו סעד 325998870 
+// נבארי אייה 215798356
 public class Player extends Character {
 
     // Field (private)
