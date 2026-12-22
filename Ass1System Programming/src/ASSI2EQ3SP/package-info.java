@@ -1,1 +1,0 @@
-package ASSI2EQ3SP;
