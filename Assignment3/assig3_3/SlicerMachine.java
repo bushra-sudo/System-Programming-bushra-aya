@@ -2,99 +2,97 @@ package assig3_3;
 
 public class SlicerMachine {
 
-    private final int cucumbersNeededForOneSalad = 5;
-    private final int tomatoesNeededForOneSalad = 3;
-    private final int onionsNeededForOneSalad = 1;
+	int numOfCucumbers = 0;
+	int numOfTomatoes = 0;
+	int numOfOnions = 0;
+	int numOfPreparedSalads = 0;
 
-    private int numOfCucumbers = 0;
-    private int numOfTomatoes = 0;
-    private int numOfOnions = 0;
+	final int cucumbersNeededForOneSalad = 5;
+	final int tomatoesNeededForOneSalad = 3;
+	final int onionsNeededForOneSalad = 1;
 
-    private int numOfPreparedSalads = 0;
-    private final int numOfSaladsToPrepare;
+	// becomes true after the slicer prepared all the salads
+	boolean finished = false;
 
-    // becomes true when the slicer finished preparing all the salads
-    private boolean finished = false;
+	// add one cucumber into the slicer chamber
+	// pre:  less than 5 cucumbers in the chamber
+	// post: one more cucumber in the chamber
+	synchronized void addOneCucumber() throws InterruptedException {
+		while (!finished && numOfCucumbers >= cucumbersNeededForOneSalad) {
+			wait();
+		}
+		if (finished) {
+			return;
+		}
+		System.out.println("adding one cucumber to the machine");
+		numOfCucumbers++;
+		notifyAll();
+	}
 
-    public SlicerMachine(int numOfSaladsToPrepare) {
-        this.numOfSaladsToPrepare = numOfSaladsToPrepare;
-    }
+	// add one onion into the slicer chamber
+	// pre:  no onion in the chamber
+	// post: one onion in the chamber
+	synchronized void addOneOnion() throws InterruptedException {
+		while (!finished && numOfOnions >= onionsNeededForOneSalad) {
+			wait();
+		}
+		if (finished) {
+			return;
+		}
+		System.out.println("adding one onion to the machine");
+		numOfOnions++;
+		notifyAll();
+	}
 
-    // pre:  less than 5 cucumbers in the machine
-    // post: one more cucumber in the machine
-    // returns false when the machine finished and the thread should stop
-    public synchronized boolean addOneCucumber() throws InterruptedException {
-        while (!finished && numOfCucumbers >= cucumbersNeededForOneSalad) {
-            wait();
-        }
-        if (finished) {
-            return false;
-        }
-        System.out.println("adding one cucumber to the machine");
-        numOfCucumbers++;
-        notifyAll();
-        return true;
-    }
+	// add one tomato into the slicer chamber
+	// pre:  less than 3 tomatoes in the chamber
+	// post: one more tomato in the chamber
+	synchronized void addOneTomato() throws InterruptedException {
+		while (!finished && numOfTomatoes >= tomatoesNeededForOneSalad) {
+			wait();
+		}
+		if (finished) {
+			return;
+		}
+		System.out.println("adding one tomato to the machine");
+		numOfTomatoes++;
+		notifyAll();
+	}
 
-    // pre:  less than 3 tomatoes in the machine
-    // post: one more tomato in the machine
-    public synchronized boolean addOneTomato() throws InterruptedException {
-        while (!finished && numOfTomatoes >= tomatoesNeededForOneSalad) {
-            wait();
-        }
-        if (finished) {
-            return false;
-        }
-        System.out.println("adding one tomato to the machine");
-        numOfTomatoes++;
-        notifyAll();
-        return true;
-    }
+	// wait until there are enough vegetables in the slicer
+	// chamber, then make another salad
+	// pre:  1 onion, 5 cucumbers and 3 tomatoes in the chamber
+	// post: one more salad, the chamber is empty again
+	synchronized void sliceVegetables() throws InterruptedException {
+		while (!((numOfOnions >= onionsNeededForOneSalad) && (numOfCucumbers >= cucumbersNeededForOneSalad) && (numOfTomatoes >= tomatoesNeededForOneSalad))) {
+			wait();
+		}
+		makeNewSalad();
+		notifyAll();
+	}
 
-    // pre:  no onion in the machine
-    // post: one onion in the machine
-    public synchronized boolean addOneOnion() throws InterruptedException {
-        while (!finished && numOfOnions >= onionsNeededForOneSalad) {
-            wait();
-        }
-        if (finished) {
-            return false;
-        }
-        System.out.println("adding one onion to the machine");
-        numOfOnions++;
-        notifyAll();
-        return true;
-    }
+	private void makeNewSalad() {
+		System.out.println("== preparing one more salad ==");
+		numOfPreparedSalads++;
+		// update stock
+		numOfTomatoes = numOfTomatoes - tomatoesNeededForOneSalad;
+		numOfCucumbers = numOfCucumbers - cucumbersNeededForOneSalad;
+		numOfOnions = numOfOnions - onionsNeededForOneSalad;
+	}
 
-    // pre:  exactly 1 onion, 5 cucumbers and 3 tomatoes in the machine
-    // post: the machine is empty and one more salad is ready
-    public synchronized boolean sliceVegetables() throws InterruptedException {
-        while (!finished && !enoughVegetables()) {
-            wait();
-        }
-        if (finished) {
-            return false;
-        }
-        numOfCucumbers -= cucumbersNeededForOneSalad;
-        numOfTomatoes -= tomatoesNeededForOneSalad;
-        numOfOnions -= onionsNeededForOneSalad;
-        numOfPreparedSalads++;
-        System.out.println("== preparing one more salad ==");
+	// called by the slicer after the last salad: stops the machine
+	// and wakes up the feeding threads so they can stop too
+	synchronized void finish() {
+		finished = true;
+		notifyAll();
+	}
 
-        if (numOfPreparedSalads == numOfSaladsToPrepare) {
-            finished = true;
-        }
-        notifyAll();   // wakes the feeders: there is room again, or the machine finished
-        return !finished;
-    }
+	synchronized boolean isFinished() {
+		return finished;
+	}
 
-    private boolean enoughVegetables() {
-        return numOfCucumbers == cucumbersNeededForOneSalad
-                && numOfTomatoes == tomatoesNeededForOneSalad
-                && numOfOnions == onionsNeededForOneSalad;
-    }
+	synchronized int getNumOfPreparedSalads() {
+		return numOfPreparedSalads;
+	}
 
-    public synchronized int getNumOfPreparedSalads() {
-        return numOfPreparedSalads;
-    }
 }
